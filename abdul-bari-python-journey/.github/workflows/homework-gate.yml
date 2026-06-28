@@ -1,0 +1,50 @@
+name: Homework Gate
+
+# Enforces: "a phase isn't done until its homework is done."
+# Pair this with a branch protection rule on `main` that requires this
+# check to pass before merging (Settings -> Branches -> Add rule -> main
+# -> Require a pull request before merging -> Require status checks to
+# pass -> select "check-homework"). That combination is what makes this
+# a real gate instead of just a warning.
+#
+# Expects phase work to happen on a branch named like:  phase/01-language-basics
+
+on:
+  pull_request:
+    branches: [main]
+
+jobs:
+  check-homework:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Identify phase from branch name
+        id: phase
+        run: |
+          BRANCH="${GITHUB_HEAD_REF}"
+          if [[ "$BRANCH" != phase/* ]]; then
+            echo "Branch '$BRANCH' isn't a phase/* branch — nothing to gate, passing."
+            echo "slug=" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          SLUG="${BRANCH#phase/}"
+          echo "slug=$SLUG" >> "$GITHUB_OUTPUT"
+
+      - name: Check homework completion
+        if: steps.phase.outputs.slug != ''
+        run: |
+          PHASE_DIR="phases/${{ steps.phase.outputs.slug }}/homework/pending"
+          if [ ! -d "$PHASE_DIR" ]; then
+            echo "No homework/pending folder found at $PHASE_DIR — skipping."
+            exit 0
+          fi
+          REMAINING=$(find "$PHASE_DIR" -type f ! -name '.gitkeep' | wc -l)
+          if [ "$REMAINING" -gt 0 ]; then
+            echo "❌ $REMAINING homework file(s) still pending in $PHASE_DIR:"
+            find "$PHASE_DIR" -type f ! -name '.gitkeep'
+            echo ""
+            echo "Move them to homework/done/ (git mv) before this phase can merge."
+            exit 1
+          fi
+          echo "✅ All homework complete for phases/${{ steps.phase.outputs.slug }} — gate clear."

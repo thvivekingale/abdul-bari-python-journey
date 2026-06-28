@@ -1,0 +1,35 @@
+name: Progress Tracker
+
+# Recomputes lesson/homework/phase progress from the pending/done folder
+# state and writes it into PROGRESS.md + the README badge. Triggered any
+# time something moves under phases/ -- including the git mv from
+# pending/ to done/ that marks a lesson or homework item complete.
+
+on:
+  push:
+    paths:
+      - "phases/**"
+
+permissions:
+  contents: write
+
+jobs:
+  update-progress:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Compute progress
+        run: python scripts/compute_progress.py
+
+      - name: Commit updated progress
+        run: |
+          git config user.name "progress-bot"
+          git config user.email "actions@users.noreply.github.com"
+          git add README.md PROGRESS.md
+          git diff --cached --quiet || git commit -m "chore: update progress tracker [skip ci]"
+          git push

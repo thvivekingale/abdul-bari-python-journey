@@ -1,0 +1,37 @@
+name: Streak Counter
+
+# Recomputes the streak from daily-log/*.md and writes the badge into README.md.
+# Runs on a daily cron (not just on push) so a missed day shows up as a
+# broken streak even if you never pushed anything that day.
+
+on:
+  push:
+    paths:
+      - "daily-log/**"
+  schedule:
+    - cron: "30 18 * * *"  # ~midnight IST; adjust to whenever your day actually ends
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  update-streak:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Compute streak
+        run: python scripts/compute_streak.py
+
+      - name: Commit updated badge
+        run: |
+          git config user.name "streak-bot"
+          git config user.email "actions@users.noreply.github.com"
+          git add README.md
+          git diff --cached --quiet || git commit -m "chore: update streak badge [skip ci]"
+          git push
